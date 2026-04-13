@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>Road Object Detection</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet" />
+  {% load static %}
+  <style>
+    :root {
+      --bg: #e8f4fd;
+      --bg2: #d6ecf9;
+      --surface: #f4faff;
+      --surface2: #e4f2fb;
+      --border: rgba(30, 120, 200, 0.13);
+      --border-md: rgba(30, 120, 200, 0.25);
+      --accent: #1a7fd4;
+      --accent-soft: rgba(26, 127, 212, 0.09);
+      --accent-glow: rgba(26, 127, 212, 0.22);
+      --accent2: #0ea5e9;
+      --text: #0c1e35;
+      --muted: #4a7a9b;
+      --muted2: #7ab0cc;
+      --green: #0e7a50;
+      --green-soft: rgba(14, 122, 80, 0.09);
+      --red: #b91c1c;
+      --red-soft: rgba(185, 28, 28, 0.08);
+      --font: 'Inter', sans-serif;
+      --mono: 'JetBrains Mono', monospace;
+      --r-sm: 10px;
+      --r-md: 14px;
+      --r-lg: 20px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: radial-gradient(circle, rgba(26, 127, 212, 0.11) 1px, transparent 1px);
+      background-size: 26px 26px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page {
+      position: relative;
+      z-index: 1;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 48px 20px 80px
+    }
+
+    .header {
+      margin-bottom: 32px;
+      animation: up .45s ease both
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(26, 127, 212, 0.1);
+      border: 1px solid rgba(26, 127, 212, 0.22);
+      border-radius: 999px;
+      padding: 3px 12px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      margin-bottom: 14px
+    }
+
+    .pulse {
+      width: 6px;
+      height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: blink 2s ease-in-out infinite
+    }
+
+    h1 {
+      font-size: clamp(1.8rem, 4vw, 2.5rem);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -.5px;
+      color: var(--text)
+    }
+
+    h1 em {
+      font-style: normal;
+      color: var(--accent)
+    }
+
+    .header-sub {
+      margin-top: 8px;
+      font-size: .85rem;
+      color: var(--muted);
+      line-height: 1.6
+    }
+
+    .steps {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 26px;
+      animation: up .45s .08s ease both
+    }
+
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--muted);
+      transition: all .2s
+    }
+
+    .step.active {
+      border-color: rgba(26, 127, 212, .3);
+      background: var(--accent-soft);
+      color: var(--accent)
+    }
+
+    .step.done {
+      border-color: rgba(14, 122, 80, .22);
+      background: var(--green-soft);
+      color: var(--green)
+    }
+
+    .sn {
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: rgba(26, 127, 212, .12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-family: var(--mono)
+    }
+
+    .step.active .sn {
+      background: var(--accent);
+      color: #fff
+    }
+
+    .step.done .sn {
+      background: var(--green);
+      color: #fff
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: 24px;
+      margin-bottom: 12px;
+      animation: up .45s .14s ease both;
+      transition: border-color .2s, box-shadow .2s;
+      position: relative;
+      overflow: hidden
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #1a7fd4, #0ea5e9, #38bdf8)
+    }
+
+    .card:hover {
+      border-color: var(--border-md);
+      box-shadow: 0 6px 28px rgba(26, 127, 212, 0.1)
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px
+    }
+
+    .cicon {
+      width: 36px;
+      height: 36px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(26, 127, 212, .18);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0
+    }
+
+    .cicon.green {
+      background: var(--green-soft);
+      border-color: rgba(14, 122, 80, .2)
+    }
+
+    .ctitle {
+      font-size: .92rem;
+      font-weight: 600;
+      color: var(--text)
+    }
+
+    .csub {
+      font-size: .72rem;
+      color: var(--muted2);
+      margin-top: 1px;
+      font-family: var(--mono)
+    }
+
+    .drop {
+      border: 1.5px dashed var(--border-md);
+      border-radius: var(--r-md);
+      padding: 38px 20px;
+      text-align: center;
+      cursor: pointer;
+      position: relative;
+      background: var(--surface2);
+      transition: border-color .2s, background .2s
+    }
+
+    .drop:hover,
+    .drop.over {
+      border-color: var(--accent);
+      background: var(--accent-soft)
+    }
+
+    .drop input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%
+    }
+
+    .drop-icon {
+      width: 54px;
+      height: 54px;
+      background: var(--surface);
+      border: 1px solid var(--border-md);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 14px;
+      box-shadow: 0 2px 10px rgba(26, 127, 212, 0.1)
+    }
+
+    .drop-title {
+      font-size: .9rem;
+      font-weight: 600;
+      color: var(--text)
+    }
+
+    .drop-title span {
+      color: var(--accent)
+    }
+
+    .drop-hint {
+      font-size: .7rem;
+      color: var(--muted2);
+      margin-top: 4px;
+      font-family: var(--mono)
+    }
+
+    .file-row {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin-top: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+      padding: 10px 13px;
+      text-align: left
+    }
+
+    .file-row.show {
+      display: flex
+    }
+
+    .file-tick {
+      width: 28px;
+      height: 28px;
+      background: var(--green-soft);
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0
+    }
+
+    .file-name {
+      font-size: .78rem;
+      font-family: var(--mono);
+      font-weight: 500;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap
+    }
+
+    .file-size {
+      font-size: .68rem;
+      color: var(--muted2);
+      margin-top: 1px;
+      font-family: var(--mono)
+    }
+
+    .info-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px
+    }
+
+    .info-badge {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: .69rem;
+      font-family: var(--mono);
+      color: var(--muted)
+    }
+
+    .badge-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent2)
+    }
+
+    #runBtn {
+      width: 100%;
+      margin-top: 16px;
+      padding: 13px;
+      background: linear-gradient(135deg, #1a7fd4, #0ea5e9);
+      color: #fff;
+      font-family: var(--font);
+      font-size: .88rem;
+      font-weight: 600;
+      border: none;
+      border-radius: var(--r-sm);
+      cursor: pointer;
+      letter-spacing: .01em;
+      transition: opacity .15s, transform .1s, box-shadow .15s
+    }
+
+    #runBtn:hover:not(:disabled) {
+      opacity: .91;
+      box-shadow: 0 4px 22px var(--accent-glow);
+      transform: translateY(-1px)
+    }
+
+    #runBtn:active:not(:disabled) {
+      transform: translateY(0)
+    }
+
+    #runBtn:disabled {
+      background: #b8d9ef;
+      color: #8ab5cf;
+      cursor: not-allowed
+    }
+
+    #errorBox {
+      display: none;
+      background: var(--red-soft);
+      border: 1px solid rgba(185, 28, 28, .18);
+      border-radius: var(--r-sm);
+      padding: 10px 13px;
+      font-size: .8rem;
+      color: var(--red);
+      margin-top: 12px
+    }
+
+    .scan {
+      height: 110px;
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      overflow: hidden;
+      position: relative;
+      background: var(--surface2);
+      margin-bottom: 14px
+    }
+
+    .scan-dots {
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(circle, rgba(26, 127, 212, .13) 1px, transparent 1px);
+      background-size: 18px 18px
+    }
+
+    .scan-beam {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      box-shadow: 0 0 8px rgba(26, 127, 212, .35);
+      animation: sweep-y 1.8s ease-in-out infinite
+    }
+
+    @keyframes sweep-y {
+      0% {
+        top: 0
+      }
+
+      100% {
+        top: 100%
+      }
+    }
+
+    .scan-corners span {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-color: var(--accent);
+      border-style: solid;
+      opacity: .4
+    }
+
+    .scan-corners .tl {
+      top: 7px;
+      left: 7px;
+      border-width: 1.5px 0 0 1.5px
+    }
+
+    .scan-corners .tr {
+      top: 7px;
+      right: 7px;
+      border-width: 1.5px 1.5px 0 0
+    }
+
+    .scan-corners .bl {
+      bottom: 7px;
+      left: 7px;
+      border-width: 0 0 1.5px 1.5px
+    }
+
+    .scan-corners .br {
+      bottom: 7px;
+      right: 7px;
+      border-width: 0 1.5px 1.5px 0
+    }
+
+    .scan-tag {
+      position: absolute;
+      bottom: 8px;
+      right: 10px;
+      font-family: var(--mono);
+      font-size: 9px;
+      color: var(--accent);
+      letter-spacing: .1em;
+      opacity: .65
+    }
+
+    .prog-bar {
+      background: var(--bg2);
+      border-radius: 999px;
+      height: 4px;
+      overflow: hidden
+    }
+
+    .prog-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #1a7fd4, #38bdf8);
+      animation: indeterminate 1.6s ease-in-out infinite
+    }
+
+    @keyframes indeterminate {
+      0% {
+        width: 20%;
+        margin-left: 0
+      }
+
+      50% {
+        width: 40%;
+        margin-left: 40%
+      }
+
+      100% {
+        width: 20%;
+        margin-left: 80%
+      }
+    }
+
+    .prog-note {
+      font-size: .7rem;
+      color: var(--muted2);
+      font-family: var(--mono);
+      margin-top: 8px
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 18px
+    }
+
+    .stat {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      padding: 16px 18px;
+      position: relative;
+      overflow: hidden
+    }
+
+    .stat::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), transparent)
+    }
+
+    .stat-n {
+      font-size: 1.85rem;
+      font-weight: 700;
+      font-family: var(--mono);
+      color: var(--accent);
+      line-height: 1
+    }
+
+    .stat-l {
+      font-size: .68rem;
+      color: var(--muted);
+      margin-top: 5px;
+      letter-spacing: .04em;
+      text-transform: uppercase
+    }
+
+    video#outputVideo {
+      width: 100%;
+      border-radius: var(--r-md);
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+      display: block;
+      background: #0c1e35
+    }
+
+    #downloadBtn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 12px;
+      background: var(--green-soft);
+      color: var(--green);
+      font-family: var(--font);
+      font-size: .86rem;
+      font-weight: 600;
+      border: 1px solid rgba(14, 122, 80, .2);
+      border-radius: var(--r-sm);
+      text-decoration: none;
+      transition: background .15s
+    }
+
+    #downloadBtn:hover {
+      background: rgba(14, 122, 80, .15)
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 26px;
+      animation: up .45s .3s ease both
+    }
+
+    .tag {
+      padding: 4px 11px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 10px;
+      font-family: var(--mono);
+      color: var(--muted2)
+    }
+
+    @keyframes up {
+      from {
+        opacity: 0;
+        transform: translateY(12px)
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0)
+      }
+    }
+
+    @keyframes blink {
+
+      0%,
+      100% {
+        opacity: 1
+      }
+
+      50% {
+        opacity: .2
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="page">
+
+    <div class="header">
+      
+      <h1>Road <em>Object</em><br>Detection</h1>
+      <p class="header-sub">Upload a dashcam or road video of size f maximum 500mb and receive a fully annotated output
+        with distance estimation.</p>
+    </div>
+
+    <div class="steps">
+      <div class="step active" id="step1"><span class="sn">1</span>Upload</div>
+      <div class="step" id="step2"><span class="sn">2</span>Processing</div>
+      <div class="step" id="step3"><span class="sn">3</span>Results</div>
+    </div>
+
+    <!-- Upload card -->
+    <div class="card" id="uploadCard">
+      <div class="card-head">
+        <div class="cicon">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M8 2v9M8 2L5.5 4.5M8 2l2.5 2.5" stroke="#1a7fd4" stroke-width="1.5" stroke-linecap="round"
+              stroke-linejoin="round" />
+            <path d="M2 12v.75A1.25 1.25 0 003.25 14h9.5A1.25 1.25 0 0014 12.75V12" stroke="#1a7fd4" stroke-width="1.5"
+              stroke-linecap="round" />
+          </svg>
+        </div>
+        <div>
+          <div class="ctitle">Upload video</div>
+          <div class="csub">mp4 &middot; avi &middot; mov &middot; mkv</div>
+        </div>
+      </div>
+
+      <div class="drop" id="dropZone">
+        <input type="file" id="videoInput" accept=".mp4,.avi,.mov,.mkv" />
+        <div class="drop-icon">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+            <path d="M11 4v10M11 4L8 7m3-3l3 3" stroke="#4a7a9b" stroke-width="1.4" stroke-linecap="round"
+              stroke-linejoin="round" />
+            <rect x="3" y="15" width="16" height="4" rx="2" stroke="#4a7a9b" stroke-width="1.2" />
+          </svg>
+        </div>
+        <div class="drop-title">Drag &amp; drop, or <span>browse files</span></div>
+        <div class="drop-hint">mp4 &nbsp;&middot;&nbsp; avi &nbsp;&middot;&nbsp; mov &nbsp;&middot;&nbsp; mkv</div>
+        <div class="file-row" id="fileRow">
+          <div class="file-tick">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+              <path d="M2.5 7.5l3 3 6-6.5" stroke="#0e7a50" stroke-width="1.5" stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div>
+            <div class="file-name" id="fileName"></div>
+            <div class="file-size" id="fileSize"></div>
+          </div>
+        </div>
+      </div>
+
+    
+      <button id="runBtn" disabled>Run Detection</button>
+      <div id="errorBox"></div>
+    </div>
+
+    <!-- Progress card -->
+    <div class="card" id="progressSection" style="display:none">
+      <div class="card-head">
+        <div class="cicon">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <circle cx="8" cy="8" r="5.5" stroke="#1a7fd4" stroke-width="1.4" />
+            <path d="M8 5v3.5l2 1.5" stroke="#1a7fd4" stroke-width="1.4" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div>
+          <div class="ctitle">Scanning frames</div>
+          <div class="csub">Running inference&hellip;</div>
+        </div>
+      </div>
+      <div class="scan">
+        <div class="scan-dots"></div>
+        <div class="scan-beam"></div>
+        <div class="scan-corners">
+          <span class="tl"></span><span class="tr"></span>
+          <span class="bl"></span><span class="br"></span>
+        </div>
+        <div class="scan-tag">DETECTING</div>
+      </div>
+      <div class="prog-bar">
+        <div class="prog-fill"></div>
+      </div>
+      <p class="prog-note">Processing &mdash; this may take a few minutes depending on video length</p>
+    </div>
+
+    <!-- Results card -->
+    <div class="card" id="resultsSection" style="display:none">
+      <div class="card-head">
+        <div class="cicon green">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M2.5 8.5l4 4 7-8" stroke="#0e7a50" stroke-width="1.5" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div>
+          <div class="ctitle">Detection complete</div>
+          <div class="csub">Annotated output ready</div>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-n" id="statFrames">—</div>
+          <div class="stat-l">Frames processed</div>
+        </div>
+        <div class="stat">
+          <div class="stat-n" id="statDetections">—</div>
+          <div class="stat-l">Total detections</div>
+        </div>
+      </div>
+      <video id="outputVideo" controls></video>
+      <a id="downloadBtn" href="#" download>
+        <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+          <path d="M7.5 2v8M7.5 10l-3-3m3 3l3-3" stroke="#0e7a50" stroke-width="1.5" stroke-linecap="round"
+            stroke-linejoin="round" />
+          <path d="M1.5 12.5h12" stroke="#0e7a50" stroke-width="1.5" stroke-linecap="round" />
+        </svg>
+        Download annotated video
+      </a>
+    </div>
+
+  
+
+  </div>
+  <script>
+    const videoInput = document.getElementById('videoInput');
+    const dropZone = document.getElementById('dropZone');
+    const fileRow = document.getElementById('fileRow');
+    const fileName = document.getElementById('fileName');
+    const fileSize = document.getElementById('fileSize');
+    const runBtn = document.getElementById('runBtn');
+    const errorBox = document.getElementById('errorBox');
+    const progressSec = document.getElementById('progressSection');
+    const resultsSec = document.getElementById('resultsSection');
+
+    const fmt = b => b < 1048576
+      ? (b / 1024).toFixed(1) + ' KB'
+      : (b / 1048576).toFixed(1) + ' MB';
+
+    function getCookie(name) {
+      const v = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+      return v ? v.pop() : '';
+    }
+
+    function setStep(n) {
+      [1, 2, 3].forEach(i => {
+        const el = document.getElementById('step' + i);
+        el.classList.toggle('active', i === n);
+        el.classList.toggle('done', i < n);
+      });
+    }
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = 'block';
+      runBtn.disabled = false;
+      setStep(1);
+    }
+
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('over'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('over'));
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropZone.classList.remove('over');
+      if (e.dataTransfer.files.length) { videoInput.files = e.dataTransfer.files; onFile(); }
+    });
+    videoInput.addEventListener('change', onFile);
+
+    function onFile() {
+      if (!videoInput.files.length) return;
+      const f = videoInput.files[0];
+      fileName.textContent = f.name;
+      fileSize.textContent = fmt(f.size);
+      fileRow.classList.add('show');
+      runBtn.disabled = false;
+      errorBox.style.display = 'none';
+    }
+
+    runBtn.addEventListener('click', async () => {
+      if (!videoInput.files.length) return;
+
+      errorBox.style.display = 'none';
+      resultsSec.style.display = 'none';
+      progressSec.style.display = 'block';
+      runBtn.disabled = true;
+      setStep(2);
+
+      const fd = new FormData();
+      fd.append('video', videoInput.files[0]);
+      fd.append('csrfmiddlewaretoken', getCookie('csrftoken'));
+
+      try {
+        const res = await fetch('/detect/', { method: 'POST', body: fd });
+
+        // Check content-type before parsing JSON
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) {
+          const text = await res.text();
+          progressSec.style.display = 'none';
+          showError('Server error (status ' + res.status + '). Check your Django terminal for details.');
+          console.error('Non-JSON response:', text.slice(0, 500));
+          return;
+        }
+
+        const data = await res.json();
+        progressSec.style.display = 'none';
+
+        if (!res.ok || data.error) {
+          showError(data.error || 'Something went wrong.');
+          return;
+        }
+
+        document.getElementById('statFrames').textContent = data.frames_processed;
+        document.getElementById('statDetections').textContent = data.total_detections;
+        document.getElementById('outputVideo').src = data.output_url;
+        document.getElementById('downloadBtn').href = data.output_url;
+        resultsSec.style.display = 'block';
+        setStep(3);
+
+      } catch (err) {
+        progressSec.style.display = 'none';
+        showError('Network error: ' + err.message);
+      }
+    });
+  </script>
+</body>
+
+</html>
